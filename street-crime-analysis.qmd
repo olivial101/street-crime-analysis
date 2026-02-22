@@ -5,7 +5,7 @@ date: "2025-11-05"
 format: html
 ---
 
-## **Description of the data**
+## Description of the data
 
 These data describe 500 adults and juveniles convicted of particular types of crime and receiving different lengths of sentences.
 
