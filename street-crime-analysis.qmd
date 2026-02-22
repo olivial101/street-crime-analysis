@@ -1,0 +1,207 @@
+---
+title: "Street Crime Analysis"
+author: "Olivia Lombardo"
+date: "2025-11-05"
+format: html
+---
+
+## **Description of the data**
+
+These data describe 500 adults and juveniles convicted of particular types of crime and receiving different lengths of sentences.
+
+It contains the following measures:
+
+-   **sex:** Recorded sex of the individual
+
+-   **age:** Age of individual at time of sentencing
+
+-   **crime_type:** Type of crime they were sentenced for
+
+-   **sentence:** Length of sentence they were given in months (can be 0 if suspended sentence)
+
+```{r}
+# Load packages
+library(readr)
+library(ggplot2)
+library(dplyr)
+library(tidyverse)
+library(janitor)
+library(flextable)
+library(broom)
+
+# Load data
+street_crime <-
+  read_csv("street_crime.csv")
+```
+
+## Fundamentals
+
+### Central Tendency
+
+> Calculate one **measure of central tendency** for each variable in the dataset. Report that value and explain why you chose that measure of central tendency in no more than a sentence per measure.
+
+**Answer:**
+
+**Sex:** Mode of the recorded sex of the individual--male or female
+
+I chose mode because sex is a nominal variable, meaning that it has different categories and no inherent ranking or order.
+
+```{r}
+mode_sex <- table(street_crime$sex)[table(street_crime$sex) == max(table(street_crime$sex))]
+mode_sex
+```
+
+**Age:** Mean age of the individual at the time of sentencing
+
+I chose mean because age is a continuous variable and is numeric.
+
+```{r}
+mean_age <- mean(street_crime$age)
+mean_age
+```
+
+**Age:** Median age of the individual at the time of sentencing (thought it would be worth checking since the median is not sensitive to extreme values the way the mean is)
+
+```{r}
+median_age <- median(street_crime$age)
+median_age
+```
+
+**Crime type:** Mode of the type of crime they were sentenced for
+
+I chose mode because crime type is a nominal variable, meaning that it has different categories and no inherent ranking or order.
+
+```{r}
+table(street_crime$crime_type)
+mode_crime_type <- table(street_crime$crime_type)[table(street_crime$crime_type) == max(table(street_crime$crime_type))]
+mode_crime_type
+```
+
+**Sentence:** Length of sentence they were given in months
+
+I chose median because sentence length is a continuous variable, and I was sensitive to the fact that there could be extreme values, so median would be more useful to measure than mean.
+
+```{r}
+median_sentence <- median(street_crime$sentence)
+median_sentence
+```
+
+### Tabulation
+
+> Create a **frequency table** or **table of counts** of crime_type and include it here. What are the most and least common types of crime?
+
+```{r}
+street_crime |> tabyl(crime_type)
+```
+
+**Answer:** The most common types of crime are theft. The least common types of crime are robbery.
+
+### Cross-Tabulation
+
+> Create a **cross-tabulation (crosstab)** of crime_type and sex and include it here. In about one sentence, explain whether you think there is some association between these variables. No need for a statistical test—just describe what you see.
+
+```{r}
+street_crime |>
+  tabyl(crime_type, sex) |>
+  adorn_totals(c("row", "col")) |>
+  adorn_percentages() |>
+  adorn_pct_formatting(digits = 1) |>
+  adorn_ns() |>
+  adorn_title()
+```
+
+**Answer:** I think there is a statistical association between these variables because there is a pattern in crime instances by gender, with more women committing theft than men, for example.
+
+### Linear Model
+
+> Create a **linear model** predicting sentence using crime_type, sex, and age. Display the estimated coefficients here, preferably with the standard errors / t-values / p-values (you’ll use those later).
+
+```{r}
+street_crime_lm <- lm(sentence ~ crime_type + sex + age, data = street_crime)
+summary(street_crime_lm)
+```
+
+## Moderate Problems
+
+### Group Means
+
+> Calculate the **mean** of sentence for *each* crime_type. Show these here and comment on what you see in about one sentence total.
+
+```{r}
+street_crime |>
+  group_by(crime_type) |>
+  summarize(mean_sentence = mean(sentence),
+            n          = n())
+```
+
+**Answer:** The mean sentence for theft is around 6 months, while the mean sentence for robbery is more than double that at around 14 months.
+
+### Histogram
+
+> Create a **histogram** of sentence using either the base R function or ggplot2. Display the plot here. Comment on what you see in about one sentence.
+
+```{r}
+ggplot(street_crime,
+       aes(x = sentence)) +
+  geom_histogram(binwidth = 1, fill = "maroon", color = "white") +
+  labs(title = "Sentence Lengths in Street Crime Cases", x = "Sentence Length", y = "Number of Cases") +
+  theme_minimal()
+```
+
+**Answer:** The distribution of sentence lengths is skewed, with the number of cases clustering where sentence length is between 3 and 7 months.
+
+### Cross-tab Chi-Square
+
+> Run a **chi-square test** on the cross-tab you created in 1.3. What does this result indicate about the presence of an association? Does it agree with your impression from 1.3? No need to write more than 1-2 sentences.
+
+```{r}
+street_crime |> tabyl(crime_type, sex) |> chisq.test()
+```
+
+**Answer:** Since the p-value is far below 0.05, we can reject the null hypothesis and say that there is a statistically significant association between crime type and sex.
+
+### Linear Model Interpretation
+
+> In 1.4, you created a linear model predicting sentence using crime_type, sex, and age. Provide a short **interpretation** of each coefficient (estimate) in the model including its statistical significance. Keep in mind the type of each variable (e.g., categorical) while you do this so that you correctly interpret them. Do not worry about whether these are causal or not causal relationships; just interpret the coefficients numerically!
+
+**Answer:**
+
+For this model, the reference group for sex is female and the reference group for crime type is assault. I can see this based on what is included and omitted from the table. Therefore, the intercept represents the expected sentence length for a female who has committed assault age 0.
+
+**crime_typeRobbery** represents Robbery, and the coefficient tells us that sentences for robbery are 6.86 months longer than assault sentences, holding sex and age constant. The difference is significant at the 0.001 level.
+
+**crime_typeTheft** represents theft, and the coefficient tells us that sentences for theft are 1.32 months shorter than assault sentences, holding sex and age constant. The difference is significant at the 0.01 level.
+
+**sexMale** represents men, and the coefficient tells us that sentences for men are 1.48 months longer than sentences females receive, holding crime type and age constant. The difference is significant at the 0.001 level.
+
+The **age** coefficient tells us that sentences are 0.18 months longer the older you are, holding crime type and sex constant. The difference is significant at the 0.01 level.
+
+## Harder Problems
+
+### Regression Plot
+
+> Create a **scatterplot** of age predicting sentence. Include a regression line.
+
+```{r}
+street_crime |>
+  ggplot(aes(x = age,
+             y = sentence)) +
+  geom_point(alpha = 0.5) +
+  labs(x = "Age",
+       y = "Sentence") +
+  geom_smooth(method  = "lm",
+              formula = "y ~ x") +
+  theme_minimal()
+```
+
+### Prediction
+
+> Using your model from 1.4 and 2.4 of sentence predicted by crime_type, age, and sex, what average sentence would we expect for an age 20 male convicted of an assault?
+
+```{r}
+predict(street_crime_lm, newdata = data.frame(age = 20, 
+                                    sex = "Male",
+                                    crime_type = "Assault"))
+```
+
+**Answer:** For an age 20 male convicted of an assault, I would expect the average sentence length to be around 8.4 months.
